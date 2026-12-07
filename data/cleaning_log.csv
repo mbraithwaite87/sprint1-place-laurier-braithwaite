@@ -1,0 +1,11 @@
+table,issue,rows,action
+orders,BUG-001 - Exact duplicate records,300,Removed 300 exact duplicate orders
+order_items,"BUG-002 - Invalid unit prices ($99,999 placeholder)",25,Replaced 25 placeholder prices; 24 estimated prices remain after BUG-009
+products,BUG-003 - Inconsistent product category labels,125,Standardized category labels from 23 to 20 categories
+customers,BUG-004 - Missing postal FSA values,800,Preserved and flagged missing postal FSA values
+order_items,BUG-005 - Invalid order quantities,40,Excluded 40 invalid items; identified 23 orders without valid items
+order_items,BUG-006 - Negative freight values,30,Corrected freight signs based on payment reconciliation
+orders,BUG-007 - Invalid delivery timestamps,50,Flagged invalid delivery timestamps and replaced them with NaT
+orders / payments,BUG-008 - Missing payment records,150,Retained orders and flagged missing payment records
+order_items,BUG-009 - Duplicate order item records,500,Removed exact duplicates and retained the recorded transaction price supported by payment reconciliation
+reviews / orders,BUG-010 - Reviews associated with canceled orders,60,Retained and flagged reviews for analysis-specific eligibility
