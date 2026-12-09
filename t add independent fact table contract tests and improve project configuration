@@ -1,0 +1,265 @@
+[1mdiff --git a/.DS_Store b/.DS_Store[m
+[1mdeleted file mode 100644[m
+[1mindex ae7ef23..0000000[m
+Binary files a/.DS_Store and /dev/null differ
+[1mdiff --git a/.env.example b/.env.example[m
+[1mnew file mode 100644[m
+[1mindex 0000000..a1df537[m
+[1m--- /dev/null[m
+[1m+++ b/.env.example[m
+[36m@@ -0,0 +1,2 @@[m
+[32m+[m[32m# Neon PostgreSQL connection[m
+[32m+[m[32mDATABASE_URL=postgresql://USERNAME:PASSWORD@HOST/DATABASE?sslmode=require[m
+\ No newline at end of file[m
+[1mdiff --git a/.gitignore b/.gitignore[m
+[1mindex 77eaa9f..0132de9 100644[m
+[1m--- a/.gitignore[m
+[1m+++ b/.gitignore[m
+[36m@@ -1,12 +1,28 @@[m
+ # Credentials[m
+ .env[m
+[32m+[m[32m.env.*[m
+[32m+[m[32m!.env.example[m
+ [m
+[31m-# Virtual environment[m
+[32m+[m[32m# Virtual environments[m
+ .venv/[m
+[32m+[m[32mvenv/[m
+ [m
+ # Python cache[m
+ __pycache__/[m
+ *.pyc[m
+[32m+[m[32m*.pyo[m
+ [m
+ # Jupyter checkpoints[m
+[31m-.ipynb_checkpoints/[m
+\ No newline at end of file[m
+[32m+[m[32m.ipynb_checkpoints/[m
+[32m+[m
+[32m+[m[32m# Testing artifacts[m
+[32m+[m[32m.pytest_cache/[m
+[32m+[m[32m.coverage[m
+[32m+[m[32mhtmlcov/[m
+[32m+[m
+[32m+[m[32m# Operating system files[m
+[32m+[m[32m.DS_Store[m
+[32m+[m[32mThumbs.db[m
+[32m+[m
+[32m+[m[32m# Streamlit credentials[m
+[32m+[m[32m.streamlit/secrets.toml[m
+\ No newline at end of file[m
+[1mdiff --git a/docs/.DS_Store b/docs/.DS_Store[m
+[1mdeleted file mode 100644[m
+[1mindex 5008ddf..0000000[m
+Binary files a/docs/.DS_Store and /dev/null differ
+[1mdiff --git a/requirements.txt b/requirements.txt[m
+[1mindex 239370a..78c1942 100644[m
+[1m--- a/requirements.txt[m
+[1m+++ b/requirements.txt[m
+[36m@@ -1,12 +1,28 @@[m
+[32m+[m[32m# Data manipulation[m
+ pandas>=2.2[m
+ numpy>=1.26[m
+[32m+[m[32mpyarrow==26.0.1[m
+[32m+[m
+[32m+[m[32m# Statistical analysis[m
+ scipy>=1.12[m
+ statsmodels>=0.14[m
+[32m+[m
+[32m+[m[32m# Data visualization[m
+ matplotlib>=3.8[m
+ seaborn>=0.13[m
+[32m+[m
+[32m+[m[32m# Database connectivity[m
+ sqlalchemy>=2.0[m
+ psycopg[binary]>=3.1[m
+[32m+[m[32mpython-dotenv[m
+[32m+[m
+[32m+[m[32m# Jupyter environment[m
+ jupyter[m
+ ipykernel[m
+[32m+[m
+[32m+[m[32m# Dashboard[m
+ streamlit>=1.35[m
+[31m-python-dotenv[m
+[32m+[m
+[32m+[m[32m# Automated testing[m
+[32m+[m[32mpyarrow==26.0.1[m
+[32m+[m[32mpytest==9.2.0[m
+\ No newline at end of file[m
+[1mdiff --git a/tests/test_order_fact.py b/tests/test_order_fact.py[m
+[1mnew file mode 100644[m
+[1mindex 0000000..6980874[m
+[1m--- /dev/null[m
+[1m+++ b/tests/test_order_fact.py[m
+[36m@@ -0,0 +1,170 @@[m
+[32m+[m
+[32m+[m[32m"""[m
+[32m+[m[32mIndependent data contract tests for the exported order fact table.[m
+[32m+[m
+[32m+[m[32mValidates the structure, completeness and business rules of the[m
+[32m+[m[32manalytical dataset consumed by the notebook and dashboard.[m
+[32m+[m
+[32m+[m[32mRun: python -m pytest tests/ -v[m
+[32m+[m[32m"""[m
+[32m+[m
+[32m+[m[32mfrom pathlib import Path[m
+[32m+[m
+[32m+[m[32mimport numpy as np[m
+[32m+[m[32mimport pandas as pd[m
+[32m+[m[32mimport pytest[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# --- Project Configuration ---[m
+[32m+[m
+[32m+[m[32mROOT = Path(__file__).resolve().parents[1][m
+[32m+[m[32mFACT = ROOT / "data" / "order_fact.parquet"[m
+[32m+[m[32mRAW = ROOT / "data" / "raw"[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# --- Test Fixtures ---[m
+[32m+[m
+[32m+[m[32m@pytest.fixture(scope="module")[m
+[32m+[m[32mdef fact():[m
+[32m+[m[32m    return pd.read_parquet(FACT)[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@pytest.fixture(scope="module")[m
+[32m+[m[32mdef raw_orders():[m
+[32m+[m[32m    return pd.read_csv(RAW / "orders.csv")[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# --- Dataset Integrity ---[m
+[32m+[m
+[32m+[m[32mdef test_fact_table_exists():[m
+[32m+[m[32m    assert FACT.is_file(), "Order fact table has not been exported"[m
+[32m+[m
+[32m+[m[32m    df_fact = pd.read_parquet(FACT)[m
+[32m+[m
+[32m+[m[32m    assert not df_fact.empty, "Order fact table is empty"[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_order_ids_unique(fact):[m
+[32m+[m[32m    assert fact["order_id"].notna().all()[m
+[32m+[m[32m    assert fact["order_id"].is_unique[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_all_source_orders_retained(fact, raw_orders):[m
+[32m+[m[32m    # Arrange[m
+[32m+[m[32m    expected_order_ids = set(raw_orders["order_id"])[m
+[32m+[m
+[32m+[m[32m    # Act[m
+[32m+[m[32m    actual_order_ids = set(fact["order_id"])[m
+[32m+[m
+[32m+[m[32m    # Assert[m
+[32m+[m[32m    assert actual_order_ids == expected_order_ids[m
+[32m+[m[32m    assert len(fact) == len(expected_order_ids)[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_required_columns_present(fact):[m
+[32m+[m[32m    # Arrange[m
+[32m+[m[32m    required_columns = {[m
+[32m+[m[32m        "order_id",[m
+[32m+[m[32m        "customer_id",[m
+[32m+[m[32m        "order_status",[m
+[32m+[m[32m        "items_value",[m
+[32m+[m[32m        "freight",[m
+[32m+[m[32m        "order_value",[m
+[32m+[m[32m        "n_lines",[m
+[32m+[m[32m        "main_category",[m
+[32m+[m[32m        "region",[m
+[32m+[m[32m        "channel",[m
+[32m+[m[32m        "fulfillment",[m
+[32m+[m[32m        "approval_hours",[m
+[32m+[m[32m        "delivery_days",[m
+[32m+[m[32m        "promised_days",[m
+[32m+[m[32m        "is_late",[m
+[32m+[m[32m        "payment_type",[m
+[32m+[m[32m        "review_score",[m
+[32m+[m[32m        "order_rank",[m
+[32m+[m[32m        "is_sale",[m
+[32m+[m[32m        "is_value_eligible",[m
+[32m+[m[32m        "has_valid_items",[m
+[32m+[m[32m        "has_payment",[m
+[32m+[m[32m        "delivery_timestamp_invalid",[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    # Act[m
+[32m+[m[32m    missing_columns = required_columns - set(fact.columns)[m
+[32m+[m
+[32m+[m[32m    # Assert[m
+[32m+[m[32m    assert not missing_columns, ([m
+[32m+[m[32m        f"Missing required columns: {missing_columns}"[m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# --- Financial Business Rules ---[m
+[32m+[m
+[32m+[m[32mdef test_financial_eligibility(fact):[m
+[32m+[m[32m    # Arrange[m
+[32m+[m[32m    expected_sales = ~fact["order_status"].isin([m
+[32m+[m[32m        ["canceled", "unavailable"][m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    expected_eligibility = ([m
+[32m+[m[32m        expected_sales & fact["has_valid_items"][m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    # Assert[m
+[32m+[m[32m    assert fact["is_sale"].notna().all()[m
+[32m+[m[32m    assert fact["is_value_eligible"].notna().all()[m
+[32m+[m
+[32m+[m[32m    assert fact["is_sale"].eq(expected_sales).all()[m
+[32m+[m[32m    assert fact["is_value_eligible"].eq([m
+[32m+[m[32m        expected_eligibility[m
+[32m+[m[32m    ).all()[m
+[32m+[m
+[32m+[m[32m    assert fact.loc[[m
+[32m+[m[32m        fact["is_value_eligible"], "order_value"[m
+[32m+[m[32m    ].notna().all()[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_order_value_reconciliation(fact):[m
+[32m+[m[32m    # Arrange[m
+[32m+[m[32m    df_valid = fact.loc[fact["has_valid_items"]][m
+[32m+[m
+[32m+[m[32m    expected_values = ([m
+[32m+[m[32m        df_valid["items_value"] + df_valid["freight"][m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    # Assert[m
+[32m+[m[32m    np.testing.assert_allclose([m
+[32m+[m[32m        df_valid["order_value"],[m
+[32m+[m[32m        expected_values,[m
+[32m+[m[32m        rtol=0,[m
+[32m+[m[32m        atol=0.01,[m
+[32m+[m[32m        equal_nan=False[m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# --- Operational Business Rules ---[m
+[32m+[m
+[32m+[m[32mdef test_invalid_delivery_timestamps(fact):[m
+[32m+[m[32m    df_invalid = fact.loc[[m
+[32m+[m[32m        fact["delivery_timestamp_invalid"][m
+[32m+[m[32m    ][m
+[32m+[m
+[32m+[m[32m    assert df_invalid["delivery_days"].isna().all()[m
+[32m+[m[32m    assert df_invalid["is_late"].isna().all()[m
+[32m+[m
+[32m+[m
+[32m+[m[32m# --- Customer and Payment Rules ---[m
+[32m+[m
+[32m+[m[32mdef test_review_scores_valid(fact):[m
+[32m+[m[32m    known_scores = fact["review_score"].dropna()[m
+[32m+[m
+[32m+[m[32m    assert known_scores.isin([1, 2, 3, 4, 5]).all()[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_payment_availability_consistent(fact):[m
+[32m+[m[32m    expected_has_payment = fact["payment_type"].notna()[m
+[32m+[m
+[32m+[m[32m    assert fact["has_payment"].notna().all()[m
+[32m+[m[32m    assert fact["has_payment"].eq([m
+[32m+[m[32m        expected_has_payment[m
+[32m+[m[32m    ).all()[m
