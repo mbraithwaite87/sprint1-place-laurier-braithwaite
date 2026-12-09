@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 from views.growth import render_growth
+from views.customers import render_customers
 
 
 # --- Application Configuration ---
@@ -475,6 +476,10 @@ elif page == "Growth & Demand":
         df_filtered,
         st.session_state["purchase_period"]
     )
+    
+elif page == "Customers":
+
+    render_customers(df_filtered, F)
 
 elif page == "Data Quality & Methodology":
 
