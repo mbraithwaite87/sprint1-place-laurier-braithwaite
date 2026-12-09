@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 360 110">
+
+    <!-- Mountain emblem -->
+    <path d="M8 82 L42 42 L76 82 L60 82 L42 60 L24 82 Z"
+          fill="#F1F5F9"/>
+
+    <path d="M53 45 L76 17 L113 82 L94 82 L76 47 L65 60 Z"
+          fill="#F1F5F9"/>
+
+    <!-- Northern star -->
+    <path d="M76 0 L80 11 L91 15 L80 19
+             L76 30 L72 19 L61 15 L72 11 Z"
+          fill="#F47721"/>
+
+    <!-- Corporate identity -->
+    <text x="130" y="61"
+          font-family="Arial, sans-serif"
+          font-size="58"
+          font-weight="bold"
+          fill="#F1F5F9">MNC</text>
+
+    <text x="133" y="85"
+          font-family="Arial, sans-serif"
+          font-size="10.5"
+          letter-spacing="0.7"
+          fill="#F1F5F9">MARCHÉ NORDIQUE CAPITAL</text>
+
+    <rect x="8" y="103" width="344" height="3"
+          fill="#F47721"/>
+</svg>
