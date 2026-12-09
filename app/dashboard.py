@@ -1,80 +1,280 @@
-"""
-Streamlit dashboard starter — Place Laurier due diligence (stretch goal).
 
-Run locally:   streamlit run app/dashboard.py
-Reads the raw tables through src.data_access (Neon if DATABASE_URL is set, else CSV),
-applies the minimum cleaning, and shows five board-level views. Extend it with your own.
 """
-from __future__ import annotations
+MNC Executive Intelligence Dashboard
+Place Laurier — Investment Due Diligence
 
-import sys
+Author: Matthew Braithwaite
+
+Consumes the validated analytical fact table generated
+by the Sprint 1 notebook.
+
+Run: streamlit run app/dashboard.py
+"""
+
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 
+
+# --- Application Configuration ---
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from src.data_access import load_tables  # noqa: E402
+FACT_PATH = ROOT / "data" / "order_fact.parquet"
 
-st.set_page_config(page_title="Place Laurier — due diligence", layout="wide")
-
-
-@st.cache_data(show_spinner="Loading tables…")
-def build_facts() -> pd.DataFrame:
-    T = load_tables()
-    o = T["orders"].drop_duplicates(); it = T["order_items"].drop_duplicates(); c = T["customers"]; p = T["products"]; r = T["reviews"].drop_duplicates()
-    it = it[(it["quantity"] > 0)].copy(); it["freight_value"] = it["freight_value"].abs()
-    it = it.merge(p[["product_id", "list_price"]], on="product_id", how="left")
-    it.loc[it["unit_price"] >= 99999, "unit_price"] = it["list_price"]
-    it["line"] = it["unit_price"] * it["quantity"]
-    agg = it.groupby("order_id").agg(items_value=("line", "sum"), freight=("freight_value", "sum"))
-    agg["order_value"] = agg["items_value"] + agg["freight"]
-    rev = r.sort_values("review_ts").groupby("order_id")["review_score"].last()
-    F = o.merge(c[["customer_id", "region"]], on="customer_id").merge(agg, on="order_id", how="left").merge(rev, on="order_id", how="left")
-    bad = F["delivered_ts"].notna() & F["shipped_ts"].notna() & (F["delivered_ts"] < F["shipped_ts"]); F.loc[bad, "delivered_ts"] = pd.NaT
-    F["is_sale"] = ~F["order_status"].isin(["canceled", "unavailable"])
-    F["month"] = F["order_purchase_ts"].dt.to_period("M").dt.to_timestamp()
-    F["delivery_days"] = (F["delivered_ts"] - F["order_purchase_ts"]).dt.total_seconds() / 86400
-    F["is_late"] = F["delivered_ts"].dt.normalize() > F["estimated_delivery_date"]
-    return F
+st.set_page_config(
+    page_title="MNC | Executive Intelligence",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
 
-F = build_facts()
-S = F[F["is_sale"] & F["order_value"].notna()]
-D = F[F["delivered_ts"].notna()]
+# --- Load Validated Analytical Dataset ---
+# AI-assisted: Cached Parquet loading and application error handling.
 
-st.title("Place Laurier — due-diligence dashboard")
-st.caption("Marché Nordique Capital · investment committee view · data 2024-01 → 2025-12 · GMV excludes cancelled orders")
+@st.cache_data(show_spinner="Loading analytical dataset...")
+def load_fact_table(path, modified_time):
+    return pd.read_parquet(path)
 
-regions = st.sidebar.multiselect("Regions", sorted(F["region"].dropna().unique()), default=None)
+
+if not FACT_PATH.is_file():
+    st.error(
+        "The analytical fact table is missing. "
+        "Execute the analytical notebook first."
+    )
+    st.stop()
+
+F = load_fact_table(
+    FACT_PATH,
+    FACT_PATH.stat().st_mtime_ns
+)
+
+
+# --- Application Header ---
+
+st.title("Marché Nordique Capital")
+st.subheader("Place Laurier | Executive Intelligence")
+
+st.caption(
+    "Investment Due Diligence · "
+    "Data Analyst — Sprint 1 · "
+    "Historical data: 2024–2025"
+)
+
+st.divider()
+
+
+# --- Sidebar Filters ---
+
+st.sidebar.title("MNC")
+st.sidebar.caption("Executive Intelligence")
+
+st.sidebar.header("Dashboard Filters")
+
+regions = st.sidebar.multiselect(
+    "Region",
+    options=sorted(F["region"].dropna().unique())
+)
+
+channels = st.sidebar.multiselect(
+    "Sales channel",
+    options=sorted(F["channel"].dropna().unique())
+)
+
+min_date = F["order_purchase_ts"].min().date()
+max_date = F["order_purchase_ts"].max().date()
+
+date_range = st.sidebar.date_input(
+    "Purchase period",
+    value=(min_date, max_date),
+    min_value=min_date,
+    max_value=max_date
+)
+
+st.sidebar.caption(
+    "Leaving region or channel empty includes all values."
+)
+
+
+# --- Apply Dashboard Filters ---
+
+df_filtered = F.copy()
+
 if regions:
-    S = S[S["region"].isin(regions)]; D = D[D["region"].isin(regions)]
+    df_filtered = df_filtered[
+        df_filtered["region"].isin(regions)
+    ]
 
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("GMV", f"{S['order_value'].sum()/1e6:,.2f} M$")
-k2.metric("Orders", f"{len(S):,}")
-k3.metric("AOV", f"{S['order_value'].mean():,.0f} $")
-k4.metric("On-time rate", f"{100*(1-D['is_late'].mean()):.1f} %")
-k5.metric("Mean review", f"{D['review_score'].mean():.2f} ★")
+if channels:
+    df_filtered = df_filtered[
+        df_filtered["channel"].isin(channels)
+    ]
+
+if len(date_range) != 2:
+    st.info("Please select a complete date range.")
+    st.stop()
+
+start_date, end_date = date_range
+
+df_filtered = df_filtered[
+    df_filtered["order_purchase_ts"].dt.date.between(
+        start_date,
+        end_date
+    )
+]
+
+if df_filtered.empty:
+    st.warning("No orders match the selected filters.")
+    st.stop()
+
+
+# --- Define Analytical Populations ---
+
+df_sales = df_filtered[
+    df_filtered["is_sale"]
+]
+
+df_value_eligible = df_filtered[
+    df_filtered["is_value_eligible"]
+]
+
+df_delivery = df_filtered[
+    df_filtered["order_status"].eq("delivered")
+    & df_filtered["is_late"].notna()
+]
+
+df_reviewed = df_filtered[
+    df_filtered["review_score"].notna()
+]
+
+
+# --- Calculate Executive KPIs ---
+
+total_orders = len(df_filtered)
+
+gmv = df_value_eligible["order_value"].sum()
+
+aov = df_value_eligible["order_value"].mean()
+
+on_time_rate = (
+    df_delivery["is_late"].eq(False).mean() * 100
+)
+
+average_review = df_reviewed["review_score"].mean()
+
+customer_orders = df_sales.groupby("customer_id").size()
+
+repeat_rate = customer_orders.gt(1).mean() * 100
+
+
+# --- Format Missing KPI Values ---
+
+def format_metric(value, format_string):
+    if pd.isna(value):
+        return "N/A"
+
+    return format_string.format(value)
+
+
+# --- Executive Overview ---
+
+st.header("Executive Overview")
+
+st.caption(
+    f"Displaying {total_orders:,} of {len(F):,} orders"
+)
+
+k1, k2, k3 = st.columns(3)
+
+k1.metric(
+    "Gross Merchandise Value",
+    f"${gmv / 1_000_000:,.2f}M"
+)
+
+k2.metric(
+    "Total Orders",
+    f"{total_orders:,}"
+)
+
+k3.metric(
+    "Average Order Value",
+    format_metric(aov, "${:,.2f}")
+)
+
+k4, k5, k6 = st.columns(3)
+
+k4.metric(
+    "On-Time Delivery",
+    format_metric(on_time_rate, "{:.2f}%")
+)
+
+k5.metric(
+    "Repeat Buyers",
+    format_metric(repeat_rate, "{:.2f}%")
+)
+
+k6.metric(
+    "Average Review",
+    format_metric(average_review, "{:.2f} / 5")
+)
+
+st.caption(
+    "Repeat buyers are customers with multiple purchasing "
+    "orders within the selected period and filters."
+)
+
+st.divider()
+
+
+# --- Monthly Commercial Performance ---
+
+st.header("Commercial Performance")
+
+df_monthly_gmv = (
+    df_value_eligible.groupby("month")["order_value"]
+    .sum()
+    .sort_index()
+)
+
+df_monthly_volume = (
+    df_filtered.groupby("month")["order_id"]
+    .count()
+    .sort_index()
+)
 
 c1, c2 = st.columns(2)
+
 with c1:
     st.subheader("Monthly GMV")
-    st.bar_chart(S.groupby("month")["order_value"].sum())
+
+    if df_monthly_gmv.empty:
+        st.info("No financially eligible orders.")
+    else:
+        st.bar_chart(
+            df_monthly_gmv,
+            color="#F47721"
+        )
+
 with c2:
-    st.subheader("Late-delivery rate by region")
-    st.bar_chart(D.groupby("region")["is_late"].mean().sort_values())
+    st.subheader("Monthly Order Volume")
 
-c3, c4 = st.columns(2)
-with c3:
-    st.subheader("Review score: on time vs late")
-    st.bar_chart(pd.crosstab(D["review_score"], D["is_late"], normalize="columns").rename(columns={False: "on time", True: "late"}))
-with c4:
-    st.subheader("Delivery days by fulfilment, within region (Simpson's paradox)")
-    st.dataframe(D.groupby(["region", "fulfillment"])["delivery_days"].mean().unstack().round(2))
+    st.line_chart(
+        df_monthly_volume,
+        color="#7699B9"
+    )
 
-st.subheader("Repeat customers")
-cnt = S.groupby("customer_id").size()
-st.write(f"Repeat buyers: **{100*(cnt>1).mean():.1f} %** of customers; they generate **{100*S[S['customer_id'].isin(cnt[cnt>1].index)]['order_value'].sum()/S['order_value'].sum():.1f} %** of GMV.")
+
+# --- Application Footer ---
+
+st.divider()
+
+st.caption(
+    "Marché Nordique Capital | Place Laurier | "
+    "Synthetic educational dataset | Version 1.0"
+)
+
+st.caption(
+    "Source: Validated analytical fact table. "
+    "GMV represents transaction value, not marketplace revenue."
+)
