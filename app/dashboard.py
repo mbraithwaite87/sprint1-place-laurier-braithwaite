@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from views.growth import render_growth
 
 
 # --- Application Configuration ---
@@ -460,21 +461,31 @@ st.caption(
 
 # --- Application Page Routing ---
 
-if page == "Executive Overview":
-    st.sidebar.header("Dashboard Filters")
+st.sidebar.header("Dashboard Filters")
 
-    df_filtered = apply_filters(F)
+df_filtered = apply_filters(F)
+
+if page == "Executive Overview":
 
     render_overview(df_filtered)
 
+elif page == "Growth & Demand":
+
+    render_growth(
+        df_filtered,
+        st.session_state["purchase_period"]
+    )
+
 elif page == "Data Quality & Methodology":
+
     st.sidebar.caption(
-        "This page presents full-dataset validation evidence."
+        "This workspace is not affected by filters."
     )
 
     render_data_quality()
 
 else:
+
     st.header(page)
 
     st.info(
