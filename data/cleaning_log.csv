@@ -7,5 +7,6 @@ order_items,BUG-005 - Invalid order quantities,40,Excluded 40 invalid items; ide
 order_items,BUG-006 - Negative freight values,30,Corrected freight signs based on payment reconciliation
 orders,BUG-007 - Invalid delivery timestamps,50,Flagged invalid delivery timestamps and replaced them with NaT
 orders / payments,BUG-008 - Missing payment records,150,Retained orders and flagged missing payment records
-order_items,BUG-009 - Duplicate order item records,500,Removed exact duplicates and retained the recorded transaction price supported by payment reconciliation
-reviews / orders,BUG-010 - Reviews associated with canceled orders,60,Retained and flagged reviews for analysis-specific eligibility
+order_items,BUG-009 - Duplicate order item records,500,Resolved duplicate order items using payment reconciliation for conflicting records
+reviews / orders,BUG-010 - Reviews associated with canceled orders,60,Flagged reviews associated with canceled orders
+customers,BUG-011 - Inconsistent city labels,1380,"Standardized 1,380 inconsistent Montréal city labels"
