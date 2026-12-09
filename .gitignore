@@ -1,12 +1,28 @@
 # Credentials
 .env
+.env.*
+!.env.example
 
-# Virtual environment
+# Virtual environments
 .venv/
+venv/
 
 # Python cache
 __pycache__/
 *.pyc
+*.pyo
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
+
+# Testing artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Streamlit credentials
+.streamlit/secrets.toml
