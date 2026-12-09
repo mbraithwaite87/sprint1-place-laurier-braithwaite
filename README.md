@@ -278,7 +278,15 @@ data/cleaning_log.csv
 data/order_fact.parquet
 ```
 
-Complete notebook execution in a freshly cloned environment remains a final release validation requirement.
+### Reproducibility Validation
+
+On December 9, 2026, I performed an independent reproducibility test by cloning the repository into a separate directory, creating a fresh Python virtual environment and installing the declared dependencies.
+
+The complete notebook executed successfully using Jupyter nbconvert, without relying on the original development environment.
+
+All twelve executed automated tests passed, with two expected skips requiring instructor-only ground-truth data. All seven business and dataset regression metrics matched the original development baseline.
+
+This validation provides evidence that the analytical workflow is reproducible in a fresh Windows environment using Python 3.14.6 and authorized database access.
 
 ## 9. Quality Assurance and Automated Testing
 
